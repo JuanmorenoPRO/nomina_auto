@@ -88,7 +88,10 @@ def _hoja_empleado(hoja: Worksheet, liq: LiquidacionQuincena, le: LiquidacionEmp
 
     for concepto in le.liquidacion.conceptos:
         fila += 1
-        hoja.cell(row=fila, column=1, value=concepto.nombre)
+        nombre = concepto.nombre
+        if concepto.codigo == "prima_servicios" and "dias" in concepto.componentes:
+            nombre = f"{nombre} ({int(concepto.componentes['dias'])} DÍAS)"
+        hoja.cell(row=fila, column=1, value=nombre)
         if concepto.minutos:
             celda_horas = hoja.cell(row=fila, column=2, value=float(round(concepto.horas, 2)))
             celda_horas.number_format = "0.00"
@@ -129,6 +132,11 @@ def _hoja_resumen(hoja: Worksheet, liq: LiquidacionQuincena) -> None:
     _encabezado(hoja, liq)
     encabezados = ["EMPLEADO", "DOCUMENTO", "CARGO", "SALARIO MENSUAL", "INCAPACIDAD",
                    "DIAS LAB", "TOTAL DEVENGADO", "TOTAL DEDUCCIONES", "VALOR A PAGAR"]
+    # La prima (junio/diciembre) ya va dentro del total devengado; la columna solo la
+    # muestra aparte, y solo aparece si alguien la tiene.
+    con_prima = any(_valor_concepto(le, "prima_servicios") for le in liq.por_empleado)
+    if con_prima:
+        encabezados.append("PRIMA DE SERVICIOS")
     fila = 5
     for col, texto in enumerate(encabezados, start=1):
         celda = hoja.cell(row=fila, column=col, value=texto)
@@ -146,6 +154,9 @@ def _hoja_resumen(hoja: Worksheet, liq: LiquidacionQuincena) -> None:
         hoja.cell(row=fila, column=7, value=int(le.liquidacion.total_devengado)).number_format = _PESOS
         hoja.cell(row=fila, column=8, value=int(le.liquidacion.total_deducciones)).number_format = _PESOS
         hoja.cell(row=fila, column=9, value=int(le.liquidacion.neto_a_pagar)).number_format = _PESOS
+        if con_prima:
+            hoja.cell(row=fila, column=10, value=int(_valor_concepto(le, "prima_servicios"))
+                      ).number_format = _PESOS
 
     fila += 2
     hoja.cell(row=fila, column=1, value="TOTAL UNIDAD").font = _NEGRITA
@@ -157,17 +168,28 @@ def _hoja_resumen(hoja: Worksheet, liq: LiquidacionQuincena) -> None:
     hoja.cell(row=fila, column=7).font = _NEGRITA
 
     hoja.column_dimensions["A"].width = 34
-    for col in range(2, 10):
+    for col in range(2, 11):
         hoja.column_dimensions[get_column_letter(col)].width = 18
     hoja["A1"].alignment = Alignment(horizontal="left")
 
 
-def _auxilio_de(le: LiquidacionEmpleado) -> Decimal:
-    """Valor del auxilio de transporte en la liquidación (0 si no aplica)."""
+def _valor_concepto(le: LiquidacionEmpleado, codigo: str) -> Decimal:
+    """Valor del concepto `codigo` en la liquidación (0 si no está)."""
     for c in le.liquidacion.conceptos:
-        if c.codigo == "auxilio_transporte":
+        if c.codigo == codigo:
             return c.valor
     return Decimal(0)
+
+
+def _auxilio_de(le: LiquidacionEmpleado) -> Decimal:
+    """Valor del auxilio de transporte en la liquidación (0 si no aplica)."""
+    return _valor_concepto(le, "auxilio_transporte")
+
+
+def _devengado_para_apropiaciones(le: LiquidacionEmpleado) -> Decimal:
+    """Total devengado sin la prima de servicios: la prima no es salario (CST art.
+    307) y es justo lo que la apropiación de prima provisiona."""
+    return le.liquidacion.total_devengado - _valor_concepto(le, "prima_servicios")
 
 
 def _redondear(v: Decimal) -> int:
@@ -221,8 +243,8 @@ def _hoja_apropiaciones(
         le2 = mapa_segunda.get(emp_id)
         nombre_emp = (le2 or le1).empleado.nombre  # type: ignore[union-attr]
 
-        dev1 = le1.liquidacion.total_devengado if le1 else Decimal(0)
-        dev2 = le2.liquidacion.total_devengado if le2 else Decimal(0)
+        dev1 = _devengado_para_apropiaciones(le1) if le1 else Decimal(0)
+        dev2 = _devengado_para_apropiaciones(le2) if le2 else Decimal(0)
         aux1 = _auxilio_de(le1) if le1 else Decimal(0)
         aux2 = _auxilio_de(le2) if le2 else Decimal(0)
 

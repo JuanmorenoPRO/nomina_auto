@@ -59,6 +59,7 @@ class EmpleadoCrear(BaseModel):
     documento: str = Field(min_length=3, max_length=20)
     cargo: str = Field(min_length=1, max_length=100)
     salario_base: int = Field(gt=0, description="pesos enteros mensuales")
+    fecha_ingreso: date | None = None
 
     @field_validator("documento")
     @classmethod
@@ -77,6 +78,7 @@ class EmpleadoActualizar(BaseModel):
     activo: bool | None = None
     incapacitado: bool | None = None
     ocasional: bool | None = None
+    fecha_ingreso: date | None = None
 
     @field_validator("documento")
     @classmethod
@@ -97,6 +99,7 @@ class EmpleadoRespuesta(BaseModel):
     activo: bool
     incapacitado: bool
     ocasional: bool
+    fecha_ingreso: date | None = None
 
 
 class ConceptoManualCrear(BaseModel):
@@ -277,8 +280,36 @@ class FestivoRespuesta(BaseModel):
     origen: str  # 'ley' | 'manual'
 
 
+class PrimaEmpleadoSolicitud(BaseModel):
+    """Prima confirmada por la contadora para un empleado (solo junio/diciembre)."""
+
+    empleado_id: UUID
+    dias_descontar: int = Field(default=0, ge=0, le=180)
+    base_mensual: int = Field(gt=0, description="pesos enteros mensuales")
+
+
 class LiquidarSolicitud(BaseModel):
     unidad_id: UUID
+    # Opcional: empleados a los que se les liquida también la prima de servicios.
+    prima: list[PrimaEmpleadoSolicitud] | None = None
+
+
+class PrimaPreviaRespuesta(BaseModel):
+    empleado_id: UUID
+    nombre: str
+    documento: str
+    fecha_ingreso: date | None
+    semestre_desde: date
+    semestre_hasta: date
+    dias_semestre: int
+    dias_descontar: int
+    dias: int
+    base_mensual: int
+    quincenas_promediadas: int
+    valor: int
+    # valor = base_mensual × días × factor_diario (texto decimal exacto), para que la
+    # UI recalcule al editar sin quemar el 360.
+    factor_diario: str
 
 
 class ConceptoRespuesta(BaseModel):

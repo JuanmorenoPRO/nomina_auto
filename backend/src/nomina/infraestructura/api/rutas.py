@@ -26,7 +26,8 @@ from nomina.aplicacion.casos_uso.importar_turnos import (
     ImportarTurnos,
     ReporteImportacion,
 )
-from nomina.aplicacion.casos_uso.liquidar_quincena import LiquidarQuincena
+from nomina.aplicacion.casos_uso.liquidar_quincena import EntradaPrima, LiquidarQuincena
+from nomina.aplicacion.casos_uso.previa_prima import PreviaPrima
 from nomina.aplicacion.casos_uso.marcar_novedad_dia import MarcarNovedadDia
 from nomina.aplicacion.casos_uso.marcar_periodo_liquidado import MarcarPeriodoLiquidado
 from nomina.aplicacion.casos_uso.registrar_turno import RegistrarTurno
@@ -163,6 +164,7 @@ def crear_empleado(datos: schemas.EmpleadoCrear, usuario: UsuarioContadora, sess
         documento=datos.documento,
         cargo=datos.cargo,
         salario_base=Decimal(datos.salario_base),
+        fecha_ingreso=datos.fecha_ingreso,
     )
     RepositorioEmpleadosSQL(session).guardar(empleado)
     auditar(session, usuario.email, "crear", "empleado", str(empleado.id),
@@ -204,6 +206,9 @@ def actualizar_empleado(
         cambios["incapacitado"] = datos.incapacitado
     if datos.ocasional is not None:
         cambios["ocasional"] = datos.ocasional
+    # Se puede borrar enviando null: por eso se mira si vino, no si es None.
+    if "fecha_ingreso" in datos.model_fields_set:
+        cambios["fecha_ingreso"] = datos.fecha_ingreso
     actualizado = replace(empleado, **cambios)
     repo.guardar(actualizado)
     auditar(session, usuario.email, "actualizar", "empleado", str(empleado_id),
@@ -849,11 +854,62 @@ def _caso_liquidar(session: Session) -> LiquidarQuincena:
 def liquidar_periodo(
     periodo_id: UUID, datos: schemas.LiquidarSolicitud, usuario: UsuarioContadora, session: Sesion
 ):
-    liquidacion = _caso_liquidar(session).ejecutar(periodo_id, datos.unidad_id)
+    primas = (
+        {
+            p.empleado_id: EntradaPrima(
+                dias_descontar=p.dias_descontar, base_mensual=Decimal(p.base_mensual)
+            )
+            for p in datos.prima
+        }
+        if datos.prima
+        else None
+    )
+    liquidacion = _caso_liquidar(session).ejecutar(periodo_id, datos.unidad_id, primas)
+    despues: dict = {"periodo_id": str(periodo_id), "unidad_id": str(datos.unidad_id),
+                     "version": liquidacion.version, "total": int(liquidacion.total)}
+    if datos.prima:
+        despues["prima"] = [
+            {"empleado_id": str(p.empleado_id), "dias_descontar": p.dias_descontar,
+             "base_mensual": p.base_mensual}
+            for p in datos.prima
+        ]
     auditar(session, usuario.email, "liquidar", "liquidacion", str(liquidacion.id),
-            despues={"periodo_id": str(periodo_id), "unidad_id": str(datos.unidad_id),
-                     "version": liquidacion.version, "total": int(liquidacion.total)})
+            despues=despues)
     return traductores.liquidacion_a_schema(liquidacion)
+
+
+@router.get(
+    "/periodos/{periodo_id}/prima/previa",
+    response_model=list[schemas.PrimaPreviaRespuesta],
+)
+def previa_prima(periodo_id: UUID, unidad_id: UUID, usuario: UsuarioContadora, session: Sesion):
+    """Cuadro de la prima de servicios (junio/diciembre) antes de liquidar: días,
+    días a descontar precargados, base promedio del semestre y valor. No guarda nada."""
+    filas = PreviaPrima(
+        periodos=RepositorioPeriodosSQL(session),
+        empleados=RepositorioEmpleadosSQL(session),
+        parametros=RepositorioParametrosSQL(session),
+        liquidaciones=RepositorioLiquidacionesSQL(session),
+        ajustes_quincena=RepositorioAjustesQuincenaSQL(session),
+    ).ejecutar(periodo_id, unidad_id)
+    return [
+        schemas.PrimaPreviaRespuesta(
+            empleado_id=f.empleado.id,
+            nombre=f.empleado.nombre,
+            documento=f.empleado.documento,
+            fecha_ingreso=f.empleado.fecha_ingreso,
+            semestre_desde=f.semestre_desde,
+            semestre_hasta=f.semestre_hasta,
+            dias_semestre=f.dias_semestre,
+            dias_descontar=f.dias_descontar,
+            dias=f.dias,
+            base_mensual=int(f.base_mensual),
+            quincenas_promediadas=f.quincenas_promediadas,
+            valor=int(f.valor),
+            factor_diario=str(f.factor_diario),
+        )
+        for f in filas
+    ]
 
 
 @router.get("/liquidaciones", response_model=list[schemas.LiquidacionRespuesta])

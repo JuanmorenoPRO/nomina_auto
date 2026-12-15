@@ -62,6 +62,8 @@ export interface Empleado {
   activo: boolean;
   incapacitado: boolean;
   ocasional: boolean;
+  /** Opcional: si cae dentro del semestre, la prima cuenta los días desde ahí. */
+  fecha_ingreso: string | null;
 }
 
 export interface AjusteQuincena {
@@ -194,4 +196,30 @@ export interface Liquidacion {
   creada_en: string;
   empleados: LiquidacionEmpleado[];
   total: number;
+}
+
+/** Fila del cuadro de la prima de servicios (junio/diciembre), antes de liquidar. */
+export interface PrimaPrevia {
+  empleado_id: string;
+  nombre: string;
+  documento: string;
+  fecha_ingreso: string | null;
+  semestre_desde: string;
+  semestre_hasta: string;
+  /** Días del semestre antes de descontar (desde el inicio o el ingreso). */
+  dias_semestre: number;
+  /** Precarga: días no remunerados marcados en las quincenas del semestre. */
+  dias_descontar: number;
+  dias: number;
+  base_mensual: number;
+  quincenas_promediadas: number;
+  valor: number;
+  /** valor = base_mensual × días × factor_diario (decimal como texto). */
+  factor_diario: string;
+}
+
+export interface PrimaSolicitud {
+  empleado_id: string;
+  dias_descontar: number;
+  base_mensual: number;
 }

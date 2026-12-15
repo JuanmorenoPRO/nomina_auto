@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
@@ -19,6 +20,8 @@ class Empleado:
     activo: bool = True
     incapacitado: bool = False
     ocasional: bool = False
+    # Opcional: si cae dentro del semestre, la prima cuenta los días desde ahí.
+    fecha_ingreso: date | None = None
 
     def __post_init__(self) -> None:
         if not self.nombre.strip():

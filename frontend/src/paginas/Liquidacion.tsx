@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import type { Liquidacion, Periodo, Unidad } from "../tipos";
+import type { Liquidacion, Periodo, PrimaPrevia, PrimaSolicitud, Unidad } from "../tipos";
+import { CuadroPrima } from "./CuadroPrima";
 
 const pesos = new Intl.NumberFormat("es-CO");
 
@@ -21,6 +22,8 @@ export function PaginaLiquidacion({
   const [error, setError] = useState("");
   const [liquidando, setLiquidando] = useState(false);
   const [marcando, setMarcando] = useState(false);
+  // Cuadro de la prima abierto (solo en quincenas de junio y diciembre).
+  const [previaPrima, setPreviaPrima] = useState<PrimaPrevia[] | null>(null);
 
   const periodo = periodos.find((p) => p.id === periodoId);
 
@@ -34,10 +37,13 @@ export function PaginaLiquidacion({
     setDetalle(null);
   }, [recargarHistorial]);
 
+  // La prima de servicios se paga en junio y diciembre (CST art. 306).
+  const mesDePrima = !!periodo && ["06", "12"].includes(periodo.fecha_inicio.slice(5, 7));
+  const liquidacionAnterior = historial.find((liq) => liq.unidad.id === unidadId);
+
   async function liquidar() {
-    const yaExiste = historial.some((liq) => liq.unidad.id === unidadId);
     if (
-      yaExiste &&
+      liquidacionAnterior &&
       !window.confirm(
         "Ya existe una liquidación para esta unidad en esta quincena. Al continuar se " +
           "eliminará y se reemplazará por la nueva. ¿Continuar?",
@@ -46,10 +52,36 @@ export function PaginaLiquidacion({
       return;
     }
     setError("");
+    if (
+      mesDePrima &&
+      window.confirm(
+        "Esta es una quincena de " +
+          (periodo!.fecha_inicio.slice(5, 7) === "06" ? "junio" : "diciembre") +
+          ". ¿Desea liquidar también la prima de servicios?\n\n" +
+          "Aceptar: revisar la prima de cada empleado antes de liquidar.\n" +
+          "Cancelar: liquidar solo la quincena.",
+      )
+    ) {
+      setLiquidando(true);
+      try {
+        setPreviaPrima(await api.periodos.previaPrima(periodoId, unidadId));
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setLiquidando(false);
+      }
+      return;
+    }
+    await enviarLiquidacion();
+  }
+
+  async function enviarLiquidacion(prima?: PrimaSolicitud[]) {
+    setError("");
     setLiquidando(true);
     try {
-      const resultado = await api.periodos.liquidar(periodoId, unidadId);
+      const resultado = await api.periodos.liquidar(periodoId, unidadId, prima);
       setDetalle(resultado);
+      setPreviaPrima(null);
       await recargarHistorial();
     } catch (e) {
       setError((e as Error).message);
@@ -128,6 +160,16 @@ export function PaginaLiquidacion({
       </p>
 
       {error && <div className="error">{error}</div>}
+
+      {previaPrima && (
+        <CuadroPrima
+          previa={previaPrima}
+          anterior={liquidacionAnterior}
+          enviando={liquidando}
+          alConfirmar={(prima) => enviarLiquidacion(prima)}
+          alCancelar={() => setPreviaPrima(null)}
+        />
+      )}
 
       {historial.length > 0 && (
         <div className="tarjeta">
@@ -255,6 +297,12 @@ function DetalleLiquidacion({ liquidacion }: { liquidacion: Liquidacion }) {
                     .map(([k, v]) => `${k}: ${v}`)
                     .join(" + ")}>
                     {c.nombre}
+                    {c.codigo === "prima_servicios" && c.componentes.dias && (
+                      <span className="pista">
+                        {" "}({Number(c.componentes.dias)} días · base ${" "}
+                        {pesos.format(Number(c.componentes.base_mensual))})
+                      </span>
+                    )}
                   </td>
                   <td className="numero">{c.minutos ? c.horas : ""}</td>
                   <td className="numero">{c.factor ?? ""}</td>

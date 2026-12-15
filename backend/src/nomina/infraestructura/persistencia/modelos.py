@@ -60,6 +60,8 @@ class EmpleadoModel(Base):
     # Incapacitado u ocasional: sin auxilio de transporte en la liquidación.
     incapacitado: Mapped[bool] = mapped_column(Boolean, default=False)
     ocasional: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Fecha de ingreso (opcional): recorta los días de la prima si cae en el semestre.
+    fecha_ingreso: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
 class PeriodoLiquidacionModel(Base):
