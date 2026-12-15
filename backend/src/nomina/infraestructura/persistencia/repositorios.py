@@ -138,6 +138,7 @@ class RepositorioEmpleadosSQL:
                 activo=empleado.activo,
                 incapacitado=empleado.incapacitado,
                 ocasional=empleado.ocasional,
+                fecha_ingreso=empleado.fecha_ingreso,
             )
         )
         self.session.flush()
@@ -175,6 +176,7 @@ class RepositorioEmpleadosSQL:
             activo=m.activo,
             incapacitado=m.incapacitado,
             ocasional=m.ocasional,
+            fecha_ingreso=m.fecha_ingreso,
         )
 
 

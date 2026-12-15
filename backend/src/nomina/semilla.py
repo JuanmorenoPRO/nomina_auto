@@ -72,6 +72,9 @@ PARAMETROS_SEMILLA: tuple[ParametroLegal, ...] = (
     _p("aprop_prima", "0.0833", date(2000, 1, 1), None, "CST art. 306 (1 mes/año)"),
     _p("aprop_cesantias", "0.0833", date(2000, 1, 1), None, "Ley 50/1990 art. 99"),
     _p("aprop_intereses_cesantias", "0.12", date(2000, 1, 1), None, "Ley 52/1975 art. 1"),
+    # Prima de servicios: un mes de salario (30 días) por año, pagadero la mitad a más
+    # tardar el 30-jun y la otra mitad a más tardar el 20-dic.
+    _p("prima_dias_salario_anio", "30", date(2000, 1, 1), None, "CST art. 306 (mod. Ley 1788/2016)"),
 )
 
 

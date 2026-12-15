@@ -40,6 +40,8 @@ CODIGOS_PARAMETROS = frozenset({
     "aprop_prima",
     "aprop_cesantias",
     "aprop_intereses_cesantias",
+    # Prima de servicios: días de salario por año (mitad en junio, mitad en diciembre)
+    "prima_dias_salario_anio",
 })
 
 
@@ -129,6 +131,9 @@ class ConjuntoParametros:
 
     def aporte_pension_empleado(self, fecha: date) -> Decimal:
         return self.decimal("aporte_pension_empleado", fecha)
+
+    def prima_dias_salario_anio(self, fecha: date) -> Decimal:
+        return self.decimal("prima_dias_salario_anio", fecha)
 
     def tasas_apropiaciones(self, fecha: date) -> dict[str, Decimal]:
         """Tasas vigentes para la hoja de apropiaciones de seguridad social."""

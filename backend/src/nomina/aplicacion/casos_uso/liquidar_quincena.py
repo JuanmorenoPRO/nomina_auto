@@ -11,7 +11,7 @@ como liquidado es un paso explícito aparte (ver `MarcarPeriodoLiquidado`).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Protocol
@@ -38,8 +38,26 @@ from nomina.dominio.servicios.clasificador_extras import (
     SEMANAL_LEGAL,
     clasificar_extras,
 )
+from nomina.dominio.servicios.prima import (
+    dias_prima,
+    es_mes_de_prima,
+    liquidar_prima,
+    semestre_de,
+)
 from nomina.dominio.servicios.segmentador import segmentar_turnos
 from nomina.dominio.valores.tramo import Tramo
+
+
+@dataclass(frozen=True)
+class EntradaPrima:
+    """Lo que la contadora confirma por empleado en el cuadro de la prima.
+
+    `dias_descontar`: licencias no remuneradas / suspensiones del semestre (las
+    vacaciones e incapacidades no se descuentan). `base_mensual`: la precalculada por
+    `PreviaPrima` (promedio del semestre) o la que ella corrija."""
+
+    dias_descontar: int
+    base_mensual: Decimal
 
 
 @dataclass(frozen=True)
@@ -131,12 +149,23 @@ class LiquidarQuincena:
     ajustes_quincena: RepositorioAjustesQuincena
     novedades_dia: RepositorioNovedadesDia
 
-    def ejecutar(self, periodo_id: UUID, unidad_id: UUID) -> LiquidacionQuincena:
+    def ejecutar(
+        self,
+        periodo_id: UUID,
+        unidad_id: UUID,
+        primas: dict[UUID, EntradaPrima] | None = None,
+    ) -> LiquidacionQuincena:
+        """`primas` (opcional, solo en junio y diciembre): empleados a los que se les
+        liquida también la prima de servicios en esta quincena, como línea aparte."""
         periodo = self.periodos.obtener(periodo_id)
         if periodo is None:
             raise NoEncontradoError(f"No existe el periodo {periodo_id}")
         if periodo.estado is EstadoPeriodo.CERRADO:
             raise ReglaDeNegocioError("El periodo está cerrado: solo lectura")
+        if primas and not es_mes_de_prima(periodo.fecha_inicio):
+            raise ReglaDeNegocioError(
+                "La prima de servicios solo se liquida en las quincenas de junio y diciembre"
+            )
         unidad = self.unidades.obtener(unidad_id)
         if unidad is None:
             raise NoEncontradoError(f"No existe la unidad {unidad_id}")
@@ -223,6 +252,23 @@ class LiquidarQuincena:
                 ),
                 dias_sin_auxilio=dias_sin_auxilio,
             )
+            entrada_prima = (primas or {}).get(empleado.id)
+            if entrada_prima is not None:
+                # Se agrega después del cálculo: la prima no es salario (CST art. 307),
+                # no entra al IBC ni cambia salud/pensión.
+                dias = dias_prima(
+                    semestre_de(periodo.fecha_inicio),
+                    empleado.fecha_ingreso,
+                    entrada_prima.dias_descontar,
+                )
+                prima = liquidar_prima(
+                    entrada_prima.base_mensual,
+                    dias,
+                    conjunto,
+                    periodo.fecha_inicio,
+                    dias_descontados=entrada_prima.dias_descontar,
+                )
+                resultado = replace(resultado, conceptos=resultado.conceptos + (prima,))
             por_empleado.append(LiquidacionEmpleado(empleado=empleado, liquidacion=resultado))
 
         liquidacion = LiquidacionQuincena(

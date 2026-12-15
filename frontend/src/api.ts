@@ -9,6 +9,8 @@ import type {
   NovedadDia,
   Parametro,
   Periodo,
+  PrimaPrevia,
+  PrimaSolicitud,
   RegistroAuditoria,
   ReporteImportacion,
   Rol,
@@ -115,6 +117,7 @@ export const api = {
       documento: string;
       cargo: string;
       salario_base: number;
+      fecha_ingreso?: string | null;
     }) => pedir<Empleado>("/empleados", { method: "POST", body: json(datos) }),
     actualizar: (
       id: string,
@@ -126,6 +129,7 @@ export const api = {
         activo: boolean;
         incapacitado: boolean;
         ocasional: boolean;
+        fecha_ingreso: string | null;
       }>,
     ) => pedir<Empleado>(`/empleados/${id}`, { method: "PATCH", body: json(datos) }),
     eliminar: (id: string) => pedir<void>(`/empleados/${id}`, { method: "DELETE" }),
@@ -142,11 +146,14 @@ export const api = {
     cerrar: (id: string) => pedir<Periodo>(`/periodos/${id}/cerrar`, { method: "POST" }),
     turnos: (id: string, unidadId?: string) =>
       pedir<Turno[]>(`/periodos/${id}/turnos${unidadId ? `?unidad_id=${unidadId}` : ""}`),
-    liquidar: (id: string, unidadId: string) =>
+    liquidar: (id: string, unidadId: string, prima?: PrimaSolicitud[]) =>
       pedir<Liquidacion>(`/periodos/${id}/liquidar`, {
         method: "POST",
-        body: json({ unidad_id: unidadId }),
+        body: json(prima ? { unidad_id: unidadId, prima } : { unidad_id: unidadId }),
       }),
+    /** Cuadro de la prima de servicios (solo junio y diciembre). No guarda nada. */
+    previaPrima: (id: string, unidadId: string) =>
+      pedir<PrimaPrevia[]>(`/periodos/${id}/prima/previa?unidad_id=${unidadId}`),
   },
   turnos: {
     registrar: (datos: {

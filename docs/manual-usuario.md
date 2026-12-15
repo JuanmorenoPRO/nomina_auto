@@ -138,7 +138,10 @@ márquela si ese pago debe entrar en la base sobre la que se calculan los aporte
 ![Empleados](imagenes/20-empleados.png)
 
 Alta de empleados de la unidad seleccionada: **«Nombre»**, **«Documento (CC)»**,
-**«Cargo»** (vigilante, aseo, todero…) y **«Salario básico mensual»**.
+**«Cargo»** (vigilante, aseo, todero…), **«Salario básico mensual»** y, opcional,
+**«Fecha de ingreso»**. La fecha de ingreso solo se usa en la prima de servicios: si el
+empleado entró a mitad de semestre, la prima cuenta los días desde esa fecha. Déjela vacía
+si lleva más de un semestre en la unidad.
 
 La tabla tiene tres marcas que cambian la liquidación:
 
@@ -518,6 +521,33 @@ El botón **«Excel»** descarga el archivo con el formato de la planilla:
   primera ya está liquidada— con las bases «con auxilio» y «sin auxilio» de las dos
   quincenas y las columnas de SENA, ICBF, caja de compensación, salud, pensión, ARL,
   vacaciones, prima, cesantías e intereses.
+
+Si la quincena incluye prima de servicios, aparece como la línea **«PRIMA DE SERVICIOS
+(n DÍAS)»** en la hoja de cada empleado y como columna aparte en el RESUMEN. No entra en
+la base de APROPIACIONES.
+
+### Prima de servicios (junio y diciembre)
+
+La prima es un mes de salario por año, la mitad a más tardar el **30 de junio** y la otra
+mitad a más tardar el **20 de diciembre** (CST art. 306). Al dar **«Liquidar»** en una
+quincena de junio o diciembre, la aplicación pregunta si también se liquida la prima:
+
+- **Cancelar**: se liquida solo la quincena, como siempre.
+- **Aceptar**: se abre el cuadro de la prima, con una fila por empleado:
+  - **Días semestre**: desde el 1-ene / 1-jul (o la fecha de ingreso, si es posterior)
+    hasta el 30-jun / 31-dic, en meses de 30 días (máximo 180). Se cuentan hasta el fin
+    del semestre aunque se liquide en la quincena del 1 al 15.
+  - **Días a descontar**: licencias no remuneradas y suspensiones. Llega precargado con
+    los días no remunerados marcados en las quincenas del semestre. **Las vacaciones y
+    las incapacidades no se descuentan**: son tiempo de servicio.
+  - **Base mensual**: el promedio de lo devengado en las quincenas liquidadas del
+    semestre (salario, recargos, extras, día 31 y auxilio de transporte). Si el empleado
+    no tiene quincenas liquidadas en la aplicación, salario + auxilio. Se puede corregir.
+  - **Prima** = base × días ÷ 360. Desmarque la casilla de un empleado para no liquidarle
+    la prima en esta quincena.
+
+La prima no es salario: no paga salud ni pensión. Reliquidar la quincena vuelve a
+preguntar; el cuadro se precarga con la prima que ya estaba liquidada.
 
 ---
 

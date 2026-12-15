@@ -52,6 +52,7 @@ def empleado_a_schema(e: Empleado) -> EmpleadoRespuesta:
         activo=e.activo,
         incapacitado=e.incapacitado,
         ocasional=e.ocasional,
+        fecha_ingreso=e.fecha_ingreso,
     )
 
 

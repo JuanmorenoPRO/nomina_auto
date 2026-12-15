@@ -51,10 +51,12 @@ NOMBRES_CONCEPTOS = {
     "extra_nocturna_festiva": "TIEMPO EXTRA NOCTURNO DOMINICAL/FESTIVO",
     "auxilio_transporte": "AUXILIO DE TRANSPORTE",
     "dia_31": "DIA 31",
+    "prima_servicios": "PRIMA DE SERVICIOS",
 }
 
-# Conceptos que NO forman parte del IBC de aportes de seguridad social.
-NO_SALARIALES = frozenset({"auxilio_transporte"})
+# Conceptos que NO forman parte del IBC de aportes de seguridad social. La prima de
+# servicios no es salario (CST art. 307); el caso de uso la agrega después del IBC.
+NO_SALARIALES = frozenset({"auxilio_transporte", "prima_servicios"})
 
 _UN_PESO = Decimal("1")
 

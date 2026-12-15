@@ -176,6 +176,19 @@ dominio  ←  aplicacion  ←  infraestructura
   La importación las ignora y recalcula. Como una fórmula sin valor cacheado se lee como
   celda vacía —y una celda de hora vacía es un descanso—, el lector compara contra una
   segunda pasada sin `data_only` y reporta la fila en vez de borrar turnos en silencio.
+- **Prima de servicios (junio / diciembre):** `base × días / 360` (CST art. 306; los 30
+  días de salario por año son el parámetro `prima_dias_salario_anio`). Días: comerciales
+  desde el inicio del semestre —o `empleado.fecha_ingreso`, si es posterior— hasta el
+  30-jun / 31-dic (tope 180), aunque se liquide en la quincena 1–15, menos los «días a
+  descontar» (licencias no remuneradas y suspensiones; precarga = `dias_no_remunerados`
+  del semestre). **Las vacaciones y las incapacidades NO se descuentan** (el contrato no
+  se suspende). Base: promedio de lo devengado por quincena en el semestre × 2 (salario,
+  recargos, extras, día 31 y auxilio; sin `otro_devengado`), o salario + auxilio sin
+  historia; la contadora la puede corregir en el cuadro. Va como concepto
+  `prima_servicios` en la quincena donde se marque, **después** del IBC: no es salario
+  (art. 307), no paga salud/pensión y se excluye de la base de APROPIACIONES.
+  `PreviaPrima` arma el cuadro; `LiquidarQuincena.ejecutar(..., primas=...)` la liquida.
+  Referencia: `tests/dominio/test_prima.py`, `tests/test_prima.py`.
 - **Liquidación:** resultado de calcular una quincena; inmutable una vez cerrada.
 - **Cierre:** paso a solo lectura de una quincena aprobada; ya no se puede reliquidar.
   Mientras esté abierta, reliquidar reemplaza la liquidación previa (solo la última).

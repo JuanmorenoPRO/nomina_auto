@@ -450,10 +450,12 @@ function SeccionEmpleados({
 }) {
   const [unidadId, setUnidadId] = useState("");
   const [empleados, setEmpleados] = useState<Empleado[]>([]);
-  const [form, setForm] = useState({ nombre: "", documento: "", cargo: "", salario: "" });
+  const [form, setForm] = useState({
+    nombre: "", documento: "", cargo: "", salario: "", fecha_ingreso: "",
+  });
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [formEdicion, setFormEdicion] = useState({
-    nombre: "", documento: "", cargo: "", salario: "",
+    nombre: "", documento: "", cargo: "", salario: "", fecha_ingreso: "",
     activo: true, incapacitado: false, ocasional: false,
   });
 
@@ -476,8 +478,9 @@ function SeccionEmpleados({
         documento: form.documento,
         cargo: form.cargo,
         salario_base: Number(form.salario),
+        fecha_ingreso: form.fecha_ingreso || null,
       });
-      setForm({ nombre: "", documento: "", cargo: "", salario: "" });
+      setForm({ nombre: "", documento: "", cargo: "", salario: "", fecha_ingreso: "" });
       await recargar(unidadId);
     } catch (err) {
       setError((err as Error).message);
@@ -491,6 +494,7 @@ function SeccionEmpleados({
       documento: emp.documento,
       cargo: emp.cargo,
       salario: String(emp.salario_base),
+      fecha_ingreso: emp.fecha_ingreso ?? "",
       activo: emp.activo,
       incapacitado: emp.incapacitado,
       ocasional: emp.ocasional,
@@ -505,6 +509,7 @@ function SeccionEmpleados({
         documento: formEdicion.documento,
         cargo: formEdicion.cargo,
         salario_base: Number(formEdicion.salario),
+        fecha_ingreso: formEdicion.fecha_ingreso || null,
         activo: formEdicion.activo,
         incapacitado: formEdicion.incapacitado,
         ocasional: formEdicion.ocasional,
@@ -583,13 +588,21 @@ function SeccionEmpleados({
                 onChange={(e) => setForm({ ...form, salario: e.target.value })}
               />
             </label>
+            <label className="campo" title="Opcional. Si ingresó dentro del semestre, la prima cuenta los días desde esta fecha.">
+              Fecha de ingreso
+              <input
+                type="date"
+                value={form.fecha_ingreso}
+                onChange={(e) => setForm({ ...form, fecha_ingreso: e.target.value })}
+              />
+            </label>
             <button className="principal" type="submit">Crear empleado</button>
           </form>
           <table className="datos">
             <thead>
               <tr>
                 <th>Nombre</th><th>Documento</th><th>Cargo</th>
-                <th className="numero">Salario</th><th>Activo</th><th>Incapacitado</th>
+                <th className="numero">Salario</th><th>Ingreso</th><th>Activo</th><th>Incapacitado</th>
                 <th>Ocasional</th><th></th>
               </tr>
             </thead>
@@ -625,6 +638,15 @@ function SeccionEmpleados({
                         min={1}
                         value={formEdicion.salario}
                         onChange={(e) => setFormEdicion({ ...formEdicion, salario: e.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="date"
+                        value={formEdicion.fecha_ingreso}
+                        onChange={(e) =>
+                          setFormEdicion({ ...formEdicion, fecha_ingreso: e.target.value })
+                        }
                       />
                     </td>
                     <td>
@@ -672,6 +694,7 @@ function SeccionEmpleados({
                     <td>{emp.documento}</td>
                     <td>{emp.cargo}</td>
                     <td className="numero">$ {pesos.format(emp.salario_base)}</td>
+                    <td>{emp.fecha_ingreso ?? ""}</td>
                     <td>{emp.activo ? "Sí" : "No"}</td>
                     <td>{emp.incapacitado ? "Sí" : "No"}</td>
                     <td>{emp.ocasional ? "Sí" : "No"}</td>
