@@ -26,7 +26,13 @@ _sessionmaker: sessionmaker[Session] | None = None
 
 
 def sesion() -> Iterator[Session]:
-    """Dependencia de FastAPI: una sesión por request, commit al éxito."""
+    """Dependencia de FastAPI: una sesión por request, commit al éxito.
+
+    Declárela SIEMPRE con `Depends(sesion, scope="function")`: con el scope por
+    defecto ("request") FastAPI corre el `commit()` DESPUÉS de enviar la respuesta, y
+    el navegador alcanza a pedir lo siguiente antes de que exista lo guardado (login
+    → 401 en producción, dic-2026). Ver `tests/test_commit_antes_de_responder.py`.
+    """
     global _engine, _sessionmaker
     if _sessionmaker is None:
         _engine = crear_engine()
