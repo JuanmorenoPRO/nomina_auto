@@ -26,7 +26,7 @@ from nomina.infraestructura.seguridad.auth import (
     usuario_actual,
 )
 
-Sesion = Annotated[Session, Depends(sesion)]
+Sesion = Annotated[Session, Depends(sesion, scope="function")]
 
 router = APIRouter()
 

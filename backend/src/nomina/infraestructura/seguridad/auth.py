@@ -125,7 +125,9 @@ def usuario_de_token(session: Session, token: str) -> Usuario | None:
     return _a_dominio(modelo)
 
 
-def usuario_actual(request: Request, session: Annotated[Session, Depends(sesion)]) -> Usuario:
+def usuario_actual(
+    request: Request, session: Annotated[Session, Depends(sesion, scope="function")]
+) -> Usuario:
     token = request.cookies.get(COOKIE_SESION)
     usuario = usuario_de_token(session, token) if token else None
     if usuario is None:
